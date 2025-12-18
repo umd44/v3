@@ -1,0 +1,4 @@
+# Файл для хранения данных о возвратах
+# Формат: rentalId|clientId|rentalDate|plannedReturnDate|overdueDays|totalReturn|damageFlag
+# Пока пустой для новой системы
+
