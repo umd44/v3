@@ -30,31 +30,14 @@
 #include "ReportGeneratorReal.hpp"
 #include "UserReal.hpp"
 
-void setupRussianLocale() {
+// Setup console encoding for proper text display
+void setupConsoleEncoding() {
 #ifdef _WIN32
+    // Set Windows console to UTF-8
     SetConsoleOutputCP(65001);
     SetConsoleCP(65001);
-#else
-    std::setlocale(LC_ALL, "ru_RU.UTF-8");
 #endif
-    
-    try {
-        std::locale::global(std::locale("ru_RU.UTF-8"));
-    } catch (const std::exception&) {
-        try {
-            std::locale::global(std::locale("Russian_Russia.1251"));
-        } catch (const std::exception&) {
-            try {
-                std::locale::global(std::locale("Russian"));
-            } catch (const std::exception&) {
-                std::locale::global(std::locale(""));
-            }
-        }
-    }
-    
-    std::cout.imbue(std::locale());
-    std::cin.imbue(std::locale());
-    std::cerr.imbue(std::locale());
+    // Note: Removed locale imbue to avoid file I/O encoding issues
 }
 
 class VideoprokatInteractiveApp {
@@ -81,41 +64,45 @@ public:
         cleanup();
     }
 
+    // Main application entry point
     void run() {
-        setupRussianLocale();
-        initializeSystem();
-        showWelcomeScreen();
+        setupConsoleEncoding();  // Setup console for UTF-8 display
+        initializeSystem();       // Load data from files
+        showWelcomeScreen();      // Display welcome message
         
+        // Authenticate user
         if (login()) {
-            mainMenu();
+            mainMenu();  // Show main menu after successful login
         }
         
+        // Display goodbye message
         std::cout << "\n╔════════════════════════════════════════════════════╗\n";
         std::cout << "║  Спасибо за использование системы видеопроката!   ║\n";
         std::cout << "╚════════════════════════════════════════════════════╝\n\n";
     }
 
 private:
+    // Initialize system: load data from text files or create default data
     void initializeSystem() {
-            // Загрузка пользователей из файла
-            loadUsersFromFile();
+        // Load users from text database file
+        loadUsersFromFile();
 
-            // Если файла пользователей нет, создаем базовых пользователей
-            if (users.empty()) {
-                createDefaultUsers();
-            }
-
-            // Загрузка данных из файлов или создание тестовых данных
-            loadDataFromFiles();
-
-            // Загрузка финансовых данных
-            loadFinancialDataFromFile();
-
-            // Если файлов нет или они пустые, создаем тестовые данные
-            if (clients.empty() && catalog->getAllItems().empty()) {
-                createTestData();
-            }
+        // Create default users if file doesn't exist or is empty
+        if (users.empty()) {
+            createDefaultUsers();
         }
+
+        // Load clients and video catalog from text files
+        loadDataFromFiles();
+
+        // Load financial data (revenue, etc.)
+        loadFinancialDataFromFile();
+
+        // Create sample test data if files are empty (first run)
+        if (clients.empty() && catalog->getAllItems().empty()) {
+            createTestData();
+        }
+    }
     
     void createDefaultUsers() {
         users.push_back(new UserReal(1, "operator", "1234", "Operator", "Иванов Иван Иванович"));
@@ -519,19 +506,13 @@ private:
         addMovieToCatalog(title, type, genre, year, director, ageRating, description, 
             pricePerDay, fullPrice);
 
-        // Сразу сохраняем обновлённый каталог в файл
+        // Save updated catalog to text database file immediately
         saveVideoCarriersToFile();
 
         std::cout << "\n✓ Носитель успешно добавлен! Инвентарный номер: " << (nextInventoryNumber - 1) << "\n";
 
-        // Плашка: двойное нажатие Enter / 0+Enter вернёт в меню
-        std::cout << "\n" << std::string(60, '-') << "\n";
-        std::cout << "Нажмите Enter или 0 (дважды Enter) для возврата в меню...";
-        std::string back;
-        std::getline(std::cin, back);      // первый Enter
-        if (!back.empty() && back != "0") {
-            std::getline(std::cin, back);  // второй Enter, если ввели что-то и нужно ещё раз
-        }
+        // Wait for user to press Enter or type 0 to return to menu
+        waitForBackPrompt("\n" + std::string(60, '-') + "\nНажмите Enter или введите 0 для возврата в меню...\n");
     }
 
     void showCatalogStatistics() {
@@ -795,7 +776,12 @@ private:
             if (!answer.empty() && (answer[0] == 'y' || answer[0] == 'Y')) {
                 client->setBlacklisted(false);
                 client->setBlacklistReason("");
+                // Save updated client data to text database
+                saveClientsToFile();
                 std::cout << "\n✓ Клиент разблокирован.\n";
+                // Wait for Enter or 0 to return to menu
+                waitForBackPrompt("\nНажмите Enter или введите 0 для возврата в меню...\n");
+                return;
             }
         } else {
             std::string answer;
@@ -807,7 +793,12 @@ private:
                 std::getline(std::cin, reason);
                 client->setBlacklisted(true);
                 client->setBlacklistReason(reason);
+                // Save updated client data to text database
+                saveClientsToFile();
                 std::cout << "\n✓ Клиент заблокирован.\n";
+                // Wait for Enter or 0 to return to menu
+                waitForBackPrompt("\nНажмите Enter или введите 0 для возврата в меню...\n");
+                return;
             }
         }
         pause();
@@ -1284,18 +1275,17 @@ private:
         }
         int newId = maxId + 1;
 
+        // Create and add new user to the system
         UserReal* newUser = new UserReal(newId, username, password, role, fullName);
         users.push_back(newUser);
+        
+        // Save updated user list to text database
         saveUsersToFile();
 
         std::cout << "\n✓ Пользователь добавлен. ID: " << newId << "\n";
-        std::cout << "\n" << std::string(60, '-') << "\n";
-        std::cout << "Нажмите Enter или 0 для возврата в меню...";
-        std::string back;
-        std::getline(std::cin, back);
-        if (!back.empty() && back != "0") {
-            std::getline(std::cin, back);
-        }
+        
+        // Wait for Enter or 0 to return to menu
+        waitForBackPrompt("\n" + std::string(60, '-') + "\nНажмите Enter или введите 0 для возврата в меню...\n");
     }
 
     void showHeader() {
@@ -1307,15 +1297,17 @@ private:
         std::cout << "╚════════════════════════════════════════════════════════════════╝\n";
     }
 
+    // Clear console screen (cross-platform)
     void clearScreen() {
         #ifdef _WIN32
-            system("cls");
+            system("cls");  // Windows command
         #else
-            std::cout << "\033[H\033[2J";
+            std::cout << "\033[H\033[2J";  // ANSI escape codes for Unix/Linux
             std::cout.flush();
         #endif
     }
 
+    // Pause and wait for user to press Enter
     void pause() {
         std::cout << "\nНажмите Enter для возврата в предыдущее меню...";
         std::cin.clear();
@@ -1323,6 +1315,7 @@ private:
         std::cin.get();
     }
 
+    // Read integer input with validation
     int readInt(const std::string& prompt) {
         while (true) {
             try {
@@ -1336,6 +1329,7 @@ private:
         }
     }
 
+    // Read double/float input with validation
     double readDouble(const std::string& prompt) {
         while (true) {
             try {
@@ -1349,6 +1343,7 @@ private:
         }
     }
 
+    // Trim whitespace from beginning and end of string
     std::string trim(const std::string& str) {
         size_t first = str.find_first_not_of(" \t\n\r");
         if (std::string::npos == first) {
@@ -1358,6 +1353,7 @@ private:
         return str.substr(first, (last - first + 1));
     }
 
+    // Truncate string to max length and add "..." if needed
     std::string truncate(const std::string& str, int maxLength) {
         if (str.length() <= static_cast<size_t>(maxLength)) {
             return str;
@@ -1365,11 +1361,13 @@ private:
         return str.substr(0, maxLength - 3) + "...";
     }
 
-    // Пытаемся открыть файл, поднимаясь вверх по дереву каталогов (до 5 уровней).
+    // Try to open file, searching up directory tree (up to 5 levels)
+    // This allows running from cpp/ subdirectory or project root
     bool openFileWithFallback(std::ifstream& file, const std::string& filename) {
         namespace fs = std::filesystem;
         fs::path cur = fs::current_path();
-        for (int i = 0; i < 6; ++i) { // текущая + 5 родителей
+        // Try current directory + 5 parent directories
+        for (int i = 0; i < 6; ++i) {
             fs::path candidate = cur / filename;
             file.open(candidate);
             if (file.is_open()) {
@@ -1396,9 +1394,22 @@ private:
         return false;
     }
 
-    // Убираем BOM и пробелы по краям, чтобы корректно читать данные из txt.
+    // Find the best path for saving files (tries parent directory first)
+    std::string findSaveFilePath(const std::string& filename) {
+        namespace fs = std::filesystem;
+        // Try parent directory first (for when running from cpp/ subdirectory)
+        fs::path parentPath = fs::current_path().parent_path() / filename;
+        if (fs::exists(parentPath.parent_path())) {
+            return parentPath.string();
+        }
+        // Fall back to current directory
+        return filename;
+    }
+
+    // Remove BOM (Byte Order Mark) and trim whitespace from text file data
     std::string stripBomAndTrim(const std::string& value) {
         std::string trimmed = trim(value);
+        // Check for UTF-8 BOM (EF BB BF)
         if (trimmed.size() >= 3 &&
             static_cast<unsigned char>(trimmed[0]) == 0xEF &&
             static_cast<unsigned char>(trimmed[1]) == 0xBB &&
@@ -1408,13 +1419,14 @@ private:
         return trimmed;
     }
 
-    // Единый помощник для возврата назад: пустой ввод или "0" уходят в предыдущее меню.
+    // Wait for user to press Enter or type 0 to return to previous menu
     void waitForBackPrompt(const std::string& prompt) {
         while (true) {
             std::cout << prompt;
             std::string back;
             std::getline(std::cin, back);
             std::string cleaned = trim(back);
+            // Accept empty input (Enter) or "0" to go back
             if (cleaned.empty() || cleaned == "0") {
                 break;
             }
@@ -1526,19 +1538,23 @@ private:
         std::cout << std::string(70, '-') << "\n";
     }
 
+    // Load all data from text database files
     void loadDataFromFiles() {
         loadClientsFromFile();
         loadVideoCarriersFromFile();
     }
     
+    // Load users from text database file (pipe-delimited format)
     void loadUsersFromFile(const std::string& filename = "users_si.txt") {
         std::ifstream file(filename);
         if (!file.is_open()) return;
         
         std::string line;
+        // Read file line by line
         while (std::getline(file, line)) {
             if (line.empty()) continue;
             
+            // Split line by pipe delimiter
             std::stringstream ss(line);
             std::string part;
             std::vector<std::string> parts;
@@ -1547,6 +1563,7 @@ private:
                 parts.push_back(part);
             }
             
+            // Parse user data (format: id|username|password|role|fullName)
             if (parts.size() >= 5) {
                 int id = std::stoi(parts[0]);
                 UserReal* user = new UserReal(id, parts[1], parts[2], parts[3], parts[4]);
@@ -1556,10 +1573,12 @@ private:
         file.close();
     }
     
+    // Save users to text database file (pipe-delimited format)
     void saveUsersToFile(const std::string& filename = "users_si.txt") {
-        std::ofstream file(filename);
+        std::ofstream file(findSaveFilePath(filename), std::ios::out | std::ios::trunc);
         if (!file.is_open()) return;
         
+        // Write each user as a single line with pipe-delimited fields
         for (auto user : users) {
             if (user) {
                 file << user->getUserId() << "|"
@@ -1572,28 +1591,33 @@ private:
         file.close();
     }
     
+    // Load clients from text database file (pipe-delimited format)
     void loadClientsFromFile(const std::string& filename = "clients_si.txt") {
         std::ifstream file;
-        // Читаем клиентов так же, как каталог видеоносителей — из одного файла с поиском вверх по дереву.
+        // Try to open file, searching up directory tree if needed
         if (!openFileWithFallback(file, filename)) return;
         
         std::string line;
+        // Read file line by line
         while (std::getline(file, line)) {
             if (line.empty()) continue;
             
+            // Split line by pipe delimiter
             std::stringstream ss(line);
             std::string part;
             std::vector<std::string> parts;
             
             while (std::getline(ss, part, '|')) {
-                parts.push_back(stripBomAndTrim(part));
+                parts.push_back(stripBomAndTrim(part));  // Remove BOM and whitespace
             }
             
+            // Parse client data (format: id|firstName|lastName|middleName|phone|email|passportSer|passportNum|birthDate|regDate|bonus|blacklisted)
             if (parts.size() >= 10) {
                 try {
                     int id = std::stoi(parts[0]);
                     ClientReal* client = new ClientReal(id, parts[1], parts[2], parts[3]);
                     
+                    // Set optional fields if present
                     if (parts.size() > 4) client->setMiddleName(parts[4]);
                     if (parts.size() > 5) client->setEmail(parts[5]);
                     if (parts.size() > 7) client->setPassport(parts[6], parts[7]);
@@ -1605,37 +1629,43 @@ private:
                     }
                     
                     clients.push_back(client);
-                    nextClientId = std::max(nextClientId, id + 1);
+                    nextClientId = std::max(nextClientId, id + 1);  // Update next ID
                 } catch (const std::exception&) {
-                    // Пропускаем битую строку и продолжаем
+                    // Skip corrupted lines and continue
                 }
             }
         }
         file.close();
     }
     
+    // Load video catalog from text database file (pipe-delimited format)
     void loadVideoCarriersFromFile(const std::string& filename = "videos_si.txt") {
         std::ifstream file;
+        // Try to open file, searching up directory tree if needed
         if (!openFileWithFallback(file, filename)) return;
         
         std::string line;
+        // Read file line by line
         while (std::getline(file, line)) {
             if (line.empty()) continue;
             
+            // Split line by pipe delimiter
             std::stringstream ss(line);
             std::string part;
             std::vector<std::string> parts;
             
             while (std::getline(ss, part, '|')) {
-                parts.push_back(stripBomAndTrim(part));
+                parts.push_back(stripBomAndTrim(part));  // Remove BOM and whitespace
             }
             
+            // Parse video carrier data (format: invNum|title|type|genre|year|director|ageRating|rentPrice|fullPrice)
             if (parts.size() >= 9) {
                 try {
                     int inventoryNumber = std::stoi(parts[0]);
                     double rentPerDay = std::stod(parts[7]);
                     double fullPrice = std::stod(parts[8]);
 
+                    // Create video carrier object
                     VideoCarrierReal* item = new VideoCarrierReal(inventoryNumber, parts[1], parts[2], parts[3],
                         rentPerDay, fullPrice);
                     item->setReleaseYear(std::stoi(parts[4]));
@@ -1646,19 +1676,22 @@ private:
                     }
                     
                     catalog->addItem(item);
-                    nextInventoryNumber = std::max(nextInventoryNumber, inventoryNumber + 1);
+                    nextInventoryNumber = std::max(nextInventoryNumber, inventoryNumber + 1);  // Update next ID
                 } catch (const std::exception&) {
-                    // Игнорируем битые строки и продолжаем загрузку остальных записей
+                    // Skip corrupted lines and continue loading other records
                 }
             }
         }
         file.close();
     }
 
+    // Save clients to text database file (pipe-delimited format)
     void saveClientsToFile(const std::string& filename = "clients_si.txt") {
-        std::ofstream file(filename);
+        // Try to save to parent directory first, then current directory
+        std::ofstream file(findSaveFilePath(filename), std::ios::out | std::ios::trunc);
         if (!file.is_open()) return;
         
+        // Write each client as a single line with pipe-delimited fields
         for (auto client : clients) {
             if (client) {
                 file << client->getClientId() << "|"
@@ -1678,10 +1711,12 @@ private:
         file.close();
     }
 
+    // Save video catalog to text database file (pipe-delimited format)
     void saveVideoCarriersToFile(const std::string& filename = "videos_si.txt") {
-        std::ofstream file(filename);
+        std::ofstream file(findSaveFilePath(filename), std::ios::out | std::ios::trunc);
         if (!file.is_open()) return;
         
+        // Write each video carrier as a single line with pipe-delimited fields
         auto items = catalog->getAllItems();
         for (auto item : items) {
             if (item) {
@@ -1699,10 +1734,12 @@ private:
         file.close();
     }
 
+    // Save financial data to text file (key=value format)
     void saveFinancialDataToFile(const std::string& filename = "financial_data_si.txt") {
-        std::ofstream file(filename);
+        std::ofstream file(findSaveFilePath(filename), std::ios::out | std::ios::trunc);
         if (!file.is_open()) return;
         
+        // Write financial data in key=value format
         file << "dailyRevenue=" << dailyRevenue << "\n";
         file << "lastUpdate=" << getCurrentDate() << "\n";
         file.close();
@@ -1755,13 +1792,16 @@ private:
         file.close();
     }
 
+    // Cleanup: save all data to files and free memory
     void cleanup() {
+        // Save all data to text database files
         saveClientsToFile();
         saveVideoCarriersToFile();
         saveUsersToFile();
         saveFinancialDataToFile();
         saveReportsToFiles();
         
+        // Free allocated memory
         if (rentalManager) {
             rentalManager->close();
             delete rentalManager;
@@ -1781,6 +1821,7 @@ private:
     }
 };
 
+// Main entry point
 int main() {
     VideoprokatInteractiveApp app;
     app.run();

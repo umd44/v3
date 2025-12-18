@@ -34,8 +34,28 @@ bin/
 # Logs
 *.log
 
-# C++ compiled executables
+# C++ compiled files
 videoprokat
 videoprokat_demo
 videoprokat_interactive
 *.exe
+*.o
+*.obj
+*.out
+*.app
+
+# C++ build artifacts
+cpp/videoprokat
+cpp/*.o
+
+# Visual Studio
+*.vcxproj.user
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+.vs/
+Debug/
+Release/
+x64/
+x86/

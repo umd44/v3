@@ -2,6 +2,23 @@
 
 Полнофункциональная система управления видеопрокатом с использованием объектно-ориентированного подхода, реализованная на двух языках программирования: **Java** и **C++**.
 
+## Структура Проекта
+
+```
+videoprokat/
+├── cpp/          # C++ implementation
+│   ├── *.cpp     # C++ source files
+│   ├── *.hpp     # C++ header files
+│   ├── build.sh  # Build script
+│   └── README.md # C++ specific documentation
+├── java/         # Java implementation
+│   ├── *.java    # Java source files
+│   ├── run.sh    # Run script
+│   └── README.md # Java specific documentation
+├── *.txt         # Shared text database files
+└── *.md          # Documentation
+```
+
 ## Описание
 
 Проект представляет собой комплексную систему управления видеопрокатом, демонстрирующую:
